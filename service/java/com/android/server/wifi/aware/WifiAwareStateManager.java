@@ -5788,7 +5788,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             return;
         }
         PairingSecurityAssociationInfo securityInfo = mPairingConfigManager
-                .getSecurityInfoPairedDevice(pairingAlias);
+                .getSecurityInfoPairedDevice(data.first.getCallingPackage(), pairingAlias);
         if (securityInfo == null) {
             return;
         }
@@ -5925,7 +5925,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                 data.first.getCallingPackage(), nonce, tag, peerDiscMacAddr);
         PairingSecurityAssociationInfo securityInfo =  null;
         if (alias != null) {
-            securityInfo = mPairingConfigManager.getSecurityInfoPairedDevice(alias);
+            securityInfo = mPairingConfigManager.getSecurityInfoPairedDevice(
+                    data.first.getCallingPackage(), alias);
         }
         PeerHandle peerHandle = data.second.getPeerHandleFromPeerMac(peerDiscMacAddr);
         int peerId = 0;
@@ -6014,7 +6015,9 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         }
         mPairingConfigManager.addPairedDeviceSecurityAssociation(client.getCallingPackage(),
                 info.mAlias, npksa);
-        Log.v(TAG, "onPairingSecurityAssociationReceivedLocal:" + npksa.toString());
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG, "onPairingSecurityAssociationReceivedLocal:" + npksa.toString());
+        }
     }
 
     private void onBootstrappingRequestReceivedLocal(int discoverySessionId, int peerId,
