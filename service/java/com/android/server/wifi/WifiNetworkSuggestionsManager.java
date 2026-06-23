@@ -1178,6 +1178,7 @@ public class WifiNetworkSuggestionsManager {
                         Log.e(TAG, "Invalid client key pair KeyChain alias: " + alias);
                         return false;
                     }
+                    enterpriseConfig.sanitizeCredentials();
                 }
 
             } else {
