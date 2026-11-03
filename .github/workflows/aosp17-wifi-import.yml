@@ -1,0 +1,72 @@
+name: Import verified AOSP17 Wifi module exact source
+
+on:
+  push:
+    branches:
+      - port/a17-wifi-import-20261103
+    paths:
+      - .github/workflows/aosp17-wifi-import.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aosp17-wifi-import
+  cancel-in-progress: false
+
+jobs:
+  import-exact-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SOURCE_SHA: 67beff9acf0e91046d2a9a36a68cb06ef263d1f1
+      SOURCE_TREE: 9d1062a94a9d7c7c4f4ef86a834154e2001f8114
+      TARGET_BRANCH: port/a17-wifi-aosp17-base-20261103
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch exact Google AOSP17 WiFi sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aosp-wifi"
+          cd "$RUNNER_TEMP/aosp-wifi"
+          git init -q
+          git remote add aosp https://android.googlesource.com/platform/packages/modules/Wifi
+          git -c protocol.version=2 fetch --no-tags --depth=1 --filter=blob:none \
+            aosp refs/tags/android-17.0.0_r1
+          actual_commit="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          actual_tree="$(git rev-parse 'FETCH_HEAD^{tree}')"
+          test "$actual_commit" = "$SOURCE_SHA"
+          test "$actual_tree" = "$SOURCE_TREE"
+          git cat-file -e "$SOURCE_TREE^{tree}"
+          echo "PASS: Google AOSP17 commit $actual_commit / tree $actual_tree"
+
+      - name: Publish isolated root snapshot with exact upstream tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/aosp-wifi"
+          git remote add publish "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          ref="refs/heads/$TARGET_BRANCH"
+          existing="$(git ls-remote --heads publish "$ref" | cut -f1)"
+          if [ -n "$existing" ]; then
+            git -c protocol.version=2 fetch --no-tags --depth=1 --filter=blob:none publish "$ref"
+            test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$SOURCE_TREE" || {
+              echo "Ref already exists but with a different tree; refusing any overwrite."
+              exit 1
+            }
+            echo "PASS: existing WiFi exact-tree source snapshot $existing"
+            exit 0
+          fi
+
+          export GIT_AUTHOR_NAME="PixelExperience-Reborn CI"
+          export GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
+          export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          snapshot="$(printf 'Wifi: official AOSP17 r1 exact-tree source snapshot\n\nOfficial Google commit: %s\nExact original Git tree: %s\nFull upstream ancestry intentionally not mirrored.\nHistorical PE seventeen remains intact.\n' \
+            "$SOURCE_SHA" "$SOURCE_TREE" | git commit-tree "$SOURCE_TREE")"
+          test "$(git rev-parse "$snapshot^{tree}")" = "$SOURCE_TREE"
+          git -c protocol.version=2 push --no-thin publish "$snapshot:$ref"
+          test "$(git ls-remote --heads publish "$ref" | cut -f1)" = "$snapshot"
+          echo "PASS: published WiFi AOSP17 snapshot $snapshot, tree $SOURCE_TREE"
