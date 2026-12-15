@@ -15,6 +15,7 @@
  */
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
